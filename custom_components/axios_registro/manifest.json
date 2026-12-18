@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/andrea-ghezzi/ha-axios-registro/issues",
   "loggers": ["custom_components.axios_registro"],
   "requirements": ["lxml>=4.9"],
-  "version": "0.3.2"
+  "version": "0.4.0"
 }

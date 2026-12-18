@@ -19,6 +19,8 @@ per creare dashboard e avvisi (es. un messaggio Telegram a ogni voto nuovo).
 - Valore numerico ufficiale del portale, anche per i giudizi (es. *B* = 8) e i voti come *7+* o *6½*.
 - Medie generale e per materia, conteggio delle insufficienze.
 - Evento `axios_registro_nuovo_voto` a ogni voto nuovo (nessuna raffica alla prima lettura né dopo un riavvio).
+- **Registro di classe** (settimana precedente, corrente e successiva): argomenti delle lezioni, compiti, verifiche,
+  assenze, annotazioni e note disciplinari, con eventi per note, assenze e verifiche nuove.
 - Più studenti: una voce per ogni figlio, anche di scuole diverse; con più figli sullo stesso account lo
   studente si sceglie per nome.
 - Due modi di accesso:
@@ -87,7 +89,23 @@ Per ogni studente (es. *Luca*) viene creato il dispositivo **Registro Luca** con
 | `sensor.registro_luca_insufficienze` | voti sotto il 6 | `materie` |
 | `sensor.registro_luca_ultima_lettura` | ora dell'ultima lettura riuscita (diagnostica) | |
 
-Gli elenchi lunghi (`voti`, `medie`, commenti) non vengono salvati nello storico, per non appesantire il database.
+Dal **Registro di classe** (vista settimanale del portale: settimana precedente, corrente e successiva):
+
+| Entità | Stato | Attributi principali |
+|---|---|---|
+| `sensor.registro_luca_registro_di_classe` | ultimo giorno (fino a oggi) con qualcosa scritto | `giorno`, `argomenti`, `compiti`, `verifiche`, `assenze`, `annotazioni`, `note` di quel giorno; `giorni`: tutte le righe lette |
+| `sensor.registro_luca_argomenti_delle_lezioni` | numero di argomenti dell'ultimo giorno di lezione | `data`, `elenco` (materia, testo) |
+| `sensor.registro_luca_compiti` | compiti scritti negli ultimi 7 giorni e nei successivi | `dal`, `elenco` (data, materia, testo) |
+| `sensor.registro_luca_verifiche_in_programma` | verifiche da oggi in poi | `elenco`, `recenti` (ultimi 7 giorni) |
+| `sensor.registro_luca_prossima_verifica` | data della prossima verifica | `materia`, `testo` |
+| `sensor.registro_luca_assenze_recenti` | giorni con assenze/ritardi/uscite nelle settimane lette | `dal`, `elenco` |
+| `sensor.registro_luca_annotazioni` | annotazioni del giorno nelle settimane lette | `elenco` |
+| `sensor.registro_luca_note_disciplinari` | note disciplinari nelle settimane lette | `elenco` |
+
+Ogni riga ha la forma `{data, materia, testo}`; la data è quella sotto cui il portale mostra la riga.
+Se la scuola non mostra il registro di classe questi sensori restano *sconosciuti* e i voti funzionano comunque.
+
+Gli elenchi lunghi (`voti`, `medie`, commenti, righe del registro) non vengono salvati nello storico, per non appesantire il database.
 Con utente e password i dati si aggiornano ogni ora.
 
 ## Eventi
@@ -103,6 +121,18 @@ voto: "7+"                # come mostrato
 numero: 7.25              # valore numerico (null per giudizi senza valore)
 commento: Verifica di grammatica
 docente: Rossi Maria
+```
+
+### `axios_registro_nuova_nota`, `axios_registro_nuova_assenza`, `axios_registro_nuova_verifica`
+Una riga nuova nel registro di classe (note disciplinari e annotazioni, assenze, verifiche). Come per i voti, alla
+prima lettura non parte nessun evento; un'assenza vale una volta per giorno anche quando viene giustificata.
+```yaml
+studente: Luca
+entry_id: 0123abcd…
+data: "2026-12-14"
+tipo: nota_disciplinare   # annotazione | assenza | verifica
+materia: Inglese
+testo: …
 ```
 
 ### `axios_registro_sessione_scaduta` (solo SPID/CIE)

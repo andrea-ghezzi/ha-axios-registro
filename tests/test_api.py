@@ -37,6 +37,24 @@ PERIODS = ('<input type="hidden" id="frazione" value="ENC_P1"/>'
            '<select id="fiFrazId" href="APP_Ajax_Get.aspx" data-action="FAMILY_CAMBIA_FRAZIONE">'
            '<option value="1" selected>Primo periodo</option><option value="2">Secondo periodo</option></select>')
 
+RCLA_HEAD = ("<thead><tr><th>Data</th><th>Argomenti<br>delle lezioni</th><th>Compiti</th><th>Verifiche</th><th>Assenze</th>"
+             "<th>Annotazioni<br>del giorno</th><th>Note Disciplinari</th></tr></thead>")
+# righe inventate: (data, giorno, argomenti, compiti, verifiche, assenze, annotazioni, note)
+WEEK_PREV = [("07/12/2026", "lunedì", "<b>STORIA:</b> La riforma", "", "", "<span title='Assenza giustificata'></span>",
+              "<b>Italiano:</b> Dimentica il libro", "<b>INGLESE:</b> Disturba la lezione<br>")]
+WEEK_CUR = [("14/12/2026", "lunedì", "<b>FRANCESE:</b> Test de fran&#231;ais<br><b>INGLESE:</b> Past simple<br>",
+             "<b>Italiano:</b> Antologia p. 442<br><b>GEOGRAFIA:</b> Studiare pag 88<br>", "<b>FRANCESE:</b> Test Unit&#233; 5<br>",
+             "", "", ""),
+            ("15/12/2026", "martedì", "<b>Religione:</b> Tradizioni<br>", "", "", "", "", "")]
+WEEK_NEXT = [("21/12/2026", "lunedì", "", "", "<b>SCIENZE MATEMATICHE:</b> Verifica di geometria<br>", "", "", "")]
+
+
+def rcla(monday, rows):
+    body = "".join(f"<tr><td class='text-center'>{d}<br><small>{g}</small></td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
+                   for d, g, *cells in rows)
+    return (f"<div class='tab-content'><input type='text' id='fdData' value='{monday}' readonly>"
+            f"<table id='table-rcla'>{RCLA_HEAD}<tbody>{body}</tbody></table></div>")
+
 
 class R:
     def __init__(self, url, text):
@@ -49,8 +67,8 @@ class R:
 class Portal:
     """portale finto: password 'pw' oppure cookie ASP.NET_SessionId=SESS"""
 
-    def __init__(self, students=False, periods=True, spid_only=False):
-        self.students, self.periods, self.spid_only = students, periods, spid_only
+    def __init__(self, students=False, periods=True, spid_only=False, registro=True):
+        self.students, self.periods, self.spid_only, self.registro = students, periods, spid_only, registro
         self.alive = True
         self.calls = []
 
@@ -88,6 +106,14 @@ class Portal:
         if "Action=FAMILY_CAMBIA_FRAZIONE" in url:
             v = json.loads(data)["iFrazId"]
             return R(url, json.dumps({"errorcode": "0", "html": PERIODS.replace("ENC_P1", "ENC_P" + v)}))
+        if url.endswith("Action=FAMILY_REGISTRO_CLASSE"):
+            if not self.registro:
+                return R(url, json.dumps({"errorcode": "-1", "errormsg": "Funzione non abilitata", "html": ""}))
+            return R(url, json.dumps({"errorcode": "0", "html": rcla("14/12/2026", WEEK_CUR)}))
+        if "Action=FAMILY_REGISTRO_CLASSE_SETTIMANA" in url:
+            when = json.loads(data)["fdData"]
+            week = {"07/12/2026": WEEK_PREV, "21/12/2026": WEEK_NEXT}[when]
+            return R(url, json.dumps({"errorcode": "0", "html": rcla(when, week)}))
         raise AssertionError(f"richiesta inattesa {url}")
 
 
@@ -194,3 +220,33 @@ def test_spid_dashboard_url(api, portal):
     assert ("GET", url, None) in p.calls
     # un indirizzo di un altro sito viene ignorato
     assert api.AxiosClient("1", "", "", "", "L", "SESS", "https://example.com/x").dashboard_url == api.DASHBOARD_URL
+
+
+def test_parse_registro(api):
+    from lxml import html
+    days = api.parse_registro(html.fromstring(f"<div>{rcla('14/12/2026', WEEK_CUR + WEEK_PREV)}</div>"))
+    assert [d["data"] for d in days] == ["2026-12-14", "2026-12-15", "2026-12-07"]
+    first = days[0]
+    assert first["giorno"] == "lunedì"
+    assert first["argomenti"] == [{"materia": "FRANCESE", "testo": "Test de français"}, {"materia": "INGLESE", "testo": "Past simple"}]
+    assert first["verifiche"] == [{"materia": "FRANCESE", "testo": "Test Unité 5"}]
+    assert first["assenze"] == first["note"] == []
+    prev = days[2]
+    assert prev["assenze"] == [{"materia": "", "testo": "Assenza giustificata"}]
+    assert prev["note"] == [{"materia": "INGLESE", "testo": "Disturba la lezione"}]
+    assert prev["annotazioni"][0]["materia"] == "Italiano"
+
+
+def test_registro_three_weeks(api, portal):
+    p = portal()
+    d = api.AxiosClient("80000000000", "u", "pw").fetch(TODAY)
+    assert [x["data"] for x in d["registro"]] == ["2026-12-07", "2026-12-14", "2026-12-15", "2026-12-21"]
+    assert d["registro"][-1]["verifiche"][0]["materia"] == "SCIENZE MATEMATICHE"
+    weeks = [json.loads(b)["fdData"] for m, u, b in p.calls if "REGISTRO_CLASSE_SETTIMANA" in u]
+    assert weeks == ["07/12/2026", "21/12/2026"]
+
+
+def test_registro_not_available(api, portal):
+    portal(registro=False)
+    d = api.AxiosClient("80000000000", "u", "pw").fetch(TODAY)
+    assert d["registro"] is None and len(d["grades"]) == 5   # i voti restano leggibili

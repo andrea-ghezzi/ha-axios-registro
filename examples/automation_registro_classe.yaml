@@ -1,0 +1,36 @@
+# Telegram per note disciplinari, annotazioni, assenze e verifiche nuove nel registro di classe.
+# Sostituisci notify.famiglia con la tua entità di notifica Telegram (o usa un altro servizio notify).
+alias: "Registro di classe: note, assenze e verifiche"
+description: Messaggio per ogni riga nuova del registro di classe Axios.
+triggers:
+  - trigger: event
+    event_type: axios_registro_nuova_nota
+  - trigger: event
+    event_type: axios_registro_nuova_assenza
+  - trigger: event
+    event_type: axios_registro_nuova_verifica
+conditions:
+  # esempio: ignora le uscite anticipate fisse autorizzate (adatta il testo a quello della tua scuola)
+  - condition: template
+    value_template: >-
+      {{ not (trigger.event.data.tipo == 'assenza' and 'mezzi di trasporto' in (trigger.event.data.testo | lower)) }}
+actions:
+  - action: telegram_bot.send_message
+    data:
+      entity_id:
+        - notify.famiglia
+      parse_mode: html
+      title: >-
+        {% set d = trigger.event.data %}
+        {% if d.tipo == 'nota_disciplinare' %}⚠️ Nota disciplinare
+        {% elif d.tipo == 'annotazione' %}📝 Annotazione
+        {% elif d.tipo == 'assenza' %}🚪 Assenza / ritardo / uscita
+        {% elif d.data >= now().date() | string %}🗓️ Verifica in programma
+        {% else %}📋 Verifica registrata{% endif %} per {{ d.studente }}
+      message: >-
+        {% set d = trigger.event.data %}
+        📅 {{ d.data[8:10] }}/{{ d.data[5:7] }}/{{ d.data[:4] }}{% if d.materia %} · <b>{{ d.materia | e }}</b>{% endif %}
+
+        {{ d.testo | e }}
+mode: queued
+max: 30

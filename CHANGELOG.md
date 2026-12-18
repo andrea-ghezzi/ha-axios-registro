@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+- Registro di classe: nuovi sensori per argomenti delle lezioni, compiti, verifiche (con prossima verifica), assenze,
+  annotazioni e note disciplinari, letti dalla vista settimanale (settimana precedente, corrente e successiva).
+- Nuovi eventi `axios_registro_nuova_nota`, `axios_registro_nuova_assenza`, `axios_registro_nuova_verifica`.
+
 ## 0.3.2
 - Icona dell'integrazione inclusa (`brand/icon.png`), mostrata da Home Assistant 2026.3 in poi.
 

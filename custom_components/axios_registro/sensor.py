@@ -1,9 +1,10 @@
-"""Sensori: ultimo voto (con materia, tipo e data), media generale (con medie per materia), numero di voti, insufficienze, ultima lettura."""
+"""Sensori: ultimo voto (con materia, tipo e data), media generale (con medie per materia), numero di voti, insufficienze,
+registro di classe (argomenti, compiti, verifiche, assenze, annotazioni, note disciplinari), ultima lettura."""
 from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Callable
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
@@ -13,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, INSUFFICIENTE
 
@@ -35,6 +37,53 @@ def _by_subject(data) -> dict:
 
 def _last(data):
     return data["grades"][0] if data["grades"] else None
+
+
+# ---------------------------------------------------------------- registro di classe
+# il portale fornisce 3 settimane (precedente, corrente, successiva): i sensori lavorano su queste
+def _today() -> str:
+    return dt_util.now().date().isoformat()
+
+
+def _days(d) -> list[dict]:
+    return d.get("registro") or []
+
+
+def _rows(d, col: str, since: str = "", until: str = "") -> list[dict]:
+    """righe di una colonna con la loro data, in ordine di data"""
+    return [{"data": day["data"], **e} for day in _days(d) if (not since or day["data"] >= since)
+            and (not until or day["data"] <= until) for e in day.get(col, [])]
+
+
+def _lesson_day(d) -> dict | None:
+    """ultimo giorno (fino a oggi) con qualcosa scritto nel registro"""
+    t = _today()
+    past = [day for day in _days(d) if day["data"] <= t and any(day.get(c) for c in RCLA_LISTS)]
+    return past[-1] if past else None
+
+
+def _ago(n: int) -> str:
+    return (dt_util.now().date() - timedelta(days=n)).isoformat()
+
+
+def _registro_ok(d) -> bool:
+    return d.get("registro") is not None
+
+
+def _date_or_none(iso: str | None):
+    return date.fromisoformat(iso) if iso else None
+
+
+def _next_test(d):
+    up = _rows(d, "verifiche", since=_today())
+    return up[0] if up else None
+
+
+def _newest(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda r: r["data"], reverse=True)
+
+
+RCLA_LISTS = ("argomenti", "compiti", "verifiche", "assenze", "annotazioni", "note")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -67,6 +116,45 @@ SENSORS = (
                            value=lambda d: sum(1 for n in _numbers(d) if n < INSUFFICIENTE),
                            attrs=lambda d: {"materie": sorted({g.subject for g in d["grades"]
                                                                if g.number is not None and g.number < INSUFFICIENTE})}),
+    # --- registro di classe
+    AxiosSensorDescription(key="registro_classe", name="Registro di classe", icon="mdi:book-open-page-variant",
+                           device_class=SensorDeviceClass.DATE,
+                           value=lambda d: _date_or_none((_lesson_day(d) or {}).get("data")),
+                           attrs=lambda d: {**({k: v for k, v in (_lesson_day(d) or {}).items() if k != "data"}),
+                                            "giorni": _days(d)} if _registro_ok(d) else {}),
+    AxiosSensorDescription(key="argomenti", name="Argomenti delle lezioni", icon="mdi:bookshelf",
+                           native_unit_of_measurement="argomenti",
+                           value=lambda d: len((_lesson_day(d) or {}).get("argomenti", [])) if _registro_ok(d) else None,
+                           attrs=lambda d: {"data": (_lesson_day(d) or {}).get("data"),
+                                            "elenco": (_lesson_day(d) or {}).get("argomenti", [])} if _registro_ok(d) else {}),
+    AxiosSensorDescription(key="compiti", name="Compiti", icon="mdi:notebook-edit-outline",
+                           native_unit_of_measurement="compiti",
+                           value=lambda d: len(_rows(d, "compiti", since=_ago(6))) if _registro_ok(d) else None,
+                           attrs=lambda d: {"dal": _ago(6), "elenco": _newest(_rows(d, "compiti", since=_ago(6)))}
+                           if _registro_ok(d) else {}),
+    AxiosSensorDescription(key="verifiche", name="Verifiche in programma", icon="mdi:clipboard-text-clock-outline",
+                           native_unit_of_measurement="verifiche",
+                           value=lambda d: len(_rows(d, "verifiche", since=_today())) if _registro_ok(d) else None,
+                           attrs=lambda d: {"elenco": _rows(d, "verifiche", since=_today()),
+                                            "recenti": _newest(_rows(d, "verifiche", since=_ago(6), until=_ago(1)))}
+                           if _registro_ok(d) else {}),
+    AxiosSensorDescription(key="prossima_verifica", name="Prossima verifica", icon="mdi:calendar-alert",
+                           device_class=SensorDeviceClass.DATE,
+                           value=lambda d: _date_or_none((_next_test(d) or {}).get("data")),
+                           attrs=lambda d: {k: v for k, v in (_next_test(d) or {}).items() if k != "data"}),
+    AxiosSensorDescription(key="assenze", name="Assenze recenti", icon="mdi:account-off-outline",
+                           native_unit_of_measurement="giorni",
+                           value=lambda d: len({r["data"] for r in _rows(d, "assenze", until=_today())}) if _registro_ok(d) else None,
+                           attrs=lambda d: {"dal": _days(d)[0]["data"] if _days(d) else None,
+                                            "elenco": _newest(_rows(d, "assenze", until=_today()))} if _registro_ok(d) else {}),
+    AxiosSensorDescription(key="annotazioni", name="Annotazioni", icon="mdi:comment-text-outline",
+                           native_unit_of_measurement="annotazioni",
+                           value=lambda d: len(_rows(d, "annotazioni")) if _registro_ok(d) else None,
+                           attrs=lambda d: {"elenco": _newest(_rows(d, "annotazioni"))} if _registro_ok(d) else {}),
+    AxiosSensorDescription(key="note_disciplinari", name="Note disciplinari", icon="mdi:alert-octagon-outline",
+                           native_unit_of_measurement="note",
+                           value=lambda d: len(_rows(d, "note")) if _registro_ok(d) else None,
+                           attrs=lambda d: {"elenco": _newest(_rows(d, "note"))} if _registro_ok(d) else {}),
     AxiosSensorDescription(key="ultima_lettura", name="Ultima lettura", device_class=SensorDeviceClass.TIMESTAMP,
                            entity_category=EntityCategory.DIAGNOSTIC, value=lambda d: d["updated"],
                            attrs=lambda d: {"scuola": " ".join(x for x in (d["profile"].get("school_title"),
@@ -82,7 +170,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 class AxiosSensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     # elenchi lunghi: visibili nello stato ma non salvati nello storico
-    _unrecorded_attributes = frozenset({"voti", "medie", "commento", "comment"})
+    _unrecorded_attributes = frozenset({"voti", "medie", "commento", "comment", "giorni", "elenco", "recenti", "testo",
+                                        "argomenti", "compiti", "verifiche", "assenze", "annotazioni", "note"})
 
     def __init__(self, coordinator, entry: ConfigEntry, description: AxiosSensorDescription) -> None:
         super().__init__(coordinator)

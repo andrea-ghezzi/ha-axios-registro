@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
@@ -19,10 +20,14 @@ from homeassistant.util import dt as dt_util
 
 from .api import AxiosAuthError, AxiosClient, AxiosError, AxiosSessionExpired
 from .const import (CONF_CUSTOMER_ID, CONF_DASHBOARD_URL, CONF_SESSION_COOKIE, CONF_STUDENT_ID, CONF_STUDENT_NAME, DOMAIN,
-                    EVENT_NEW_GRADE, EVENT_SESSION_EXPIRED, SPID_UPDATE_INTERVAL, UPDATE_INTERVAL)
+                    EVENT_NEW_ABSENCE, EVENT_NEW_GRADE, EVENT_NEW_NOTE, EVENT_NEW_TEST, EVENT_SESSION_EXPIRED,
+                    SPID_UPDATE_INTERVAL, UPDATE_INTERVAL)
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR]
+# colonne del registro di classe che generano un evento quando compare una riga nuova
+RCLA_EVENTS = {"note": (EVENT_NEW_NOTE, "nota_disciplinare"), "annotazioni": (EVENT_NEW_NOTE, "annotazione"),
+               "assenze": (EVENT_NEW_ABSENCE, "assenza"), "verifiche": (EVENT_NEW_TEST, "verifica")}
 
 
 class AxiosCoordinator(DataUpdateCoordinator[dict]):
@@ -37,6 +42,7 @@ class AxiosCoordinator(DataUpdateCoordinator[dict]):
                                   d.get(CONF_SESSION_COOKIE, ""), d.get(CONF_DASHBOARD_URL, ""))
         self.store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._seen: Counter | None = None
+        self._seen_rcla: set[str] | None = None
 
     async def _async_update_data(self) -> dict:
         try:
@@ -54,7 +60,38 @@ class AxiosCoordinator(DataUpdateCoordinator[dict]):
             raise UpdateFailed(f"Axios non raggiungibile: {err}") from err
         data["updated"] = dt_util.utcnow()
         await self._notify_new(data["grades"])
+        if data.get("registro") is not None:
+            await self._notify_registro(data["registro"])
         return data
+
+    async def _notify_registro(self, days: list[dict]) -> None:
+        """eventi per note, annotazioni, assenze e verifiche comparse dopo la lettura precedente"""
+        if self._seen_rcla is None:
+            stored = await self.store.async_load() or {}
+            self._seen_rcla = set(stored["registro"]) if "registro" in stored else None
+        now: dict[str, tuple] = {}
+        for day in days:
+            for col, (event, tipo) in RCLA_EVENTS.items():
+                for e in day.get(col, []):
+                    # un'assenza vale una volta al giorno (il testo cambia quando viene giustificata)
+                    key = f"{col}|{day['data']}" if col == "assenze" else f"{col}|{day['data']}|{e['materia']}|{e['testo']}"
+                    now.setdefault(key, (event, {"studente": self.student, "entry_id": self.config_entry.entry_id,
+                                                 "data": day["data"], "tipo": tipo, "materia": e["materia"], "testo": e["testo"]}))
+        if self._seen_rcla is None:      # prima lettura: solo memorizzo, nessun avviso
+            _LOGGER.debug("Axios %s: registro di classe, %d righe memorizzate", self.student, len(now))
+        else:
+            for key, (event, payload) in now.items():
+                if key not in self._seen_rcla:
+                    self.hass.bus.async_fire(event, payload)
+        self._seen_rcla = (self._seen_rcla or set()) | set(now)
+        # si tengono solo le chiavi recenti (le settimane lette sono 3): l'archivio non cresce all'infinito
+        cutoff = (dt_util.now().date() - timedelta(days=60)).isoformat()
+        self._seen_rcla = {k for k in self._seen_rcla if k.split("|")[1] >= cutoff}
+        await self._save()
+
+    async def _save(self) -> None:
+        await self.store.async_save({"seen": dict(self._seen or {}),
+                                     **({"registro": sorted(self._seen_rcla)} if self._seen_rcla is not None else {})})
 
     async def _notify_new(self, grades) -> None:
         if self._seen is None:
@@ -74,7 +111,10 @@ class AxiosCoordinator(DataUpdateCoordinator[dict]):
                                                               "numero": g.number, "commento": g.comment, "docente": g.teacher})
         # unione: un voto che sparisce (es. cambio anno) non deve far ripartire avvisi se ricompare
         self._seen = (self._seen or Counter()) | now
-        await self.store.async_save({"seen": dict(self._seen)})
+        if self._seen_rcla is None:      # non perdere le righe del registro gia' salvate
+            stored = await self.store.async_load() or {}
+            self._seen_rcla = set(stored["registro"]) if "registro" in stored else None
+        await self._save()
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -16,7 +16,7 @@ import json
 import logging
 import re
 from dataclasses import asdict, dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urljoin, urlsplit
 
 import requests
@@ -131,6 +131,63 @@ def parse_grade(row: dict, period: str) -> Grade | None:
     return Grade(date=d, subject=_plain(row.get("materia")), kind=_plain(row.get("tipo")), value=_plain(voto),
                  comment=_plain(row.get("commento")), teacher=_plain(row.get("docente")), period=period,
                  uid=str(row.get("id") or ""), valore=val[1] if val else "")
+
+
+# ------------------------------------------------------------------ registro di classe (vista settimanale)
+# colonne della tabella #table-rcla, riconosciute dall'intestazione
+RCLA_COLUMNS = (("data", r"^data"), ("argomenti", r"argoment"), ("compiti", r"compit"), ("verifiche", r"verific"),
+                ("assenze", r"assenz"), ("annotazioni", r"annotaz"), ("note", r"disciplin|^note"))
+RCLA_LISTS = ("argomenti", "compiti", "verifiche", "assenze", "annotazioni", "note")
+
+
+def cell_entries(td) -> list[dict]:
+    """celle del registro: righe separate da <br>, ognuna '<b>MATERIA:</b> testo' -> [{materia, testo}]"""
+    raw = html.tostring(td, encoding="unicode", with_tail=False)
+    inner = re.sub(r"^<t[dh][^>]*>|</t[dh]>\s*$", "", raw.strip())
+    out = []
+    for part in re.split(r"<br\s*/?>", inner, flags=re.I):
+        m = re.match(r"\s*<(b|strong)>(.*?)</\1>(.*)$", part, re.S | re.I)
+        materia, testo = (_plain(m[2]).rstrip(": ").strip(), _plain(m[3])) if m else ("", _plain(part))
+        if not testo:   # icone senza testo (es. assenze): si usa il loro titolo
+            testo = " ".join(t.strip() for t in html.fromstring(f"<div>{part}</div>").xpath("//@title") if t.strip()) if part.strip() else ""
+        if materia or testo:
+            out.append({"materia": materia, "testo": testo})
+    return out
+
+
+def parse_registro(tree: html.HtmlElement) -> list[dict]:
+    """tabella settimanale (#table-rcla) -> un elemento per giorno:
+    {data (ISO), giorno, argomenti, compiti, verifiche, assenze, annotazioni, note} (liste di {materia, testo})"""
+    table = _first(tree.xpath('//table[@id="table-rcla"]'), None)
+    if table is None:
+        return []
+    heads = [re.sub(r"\s+", " ", th.text_content()).strip().casefold() for th in table.xpath("./thead//th")]
+    cols: dict[str, int] = {}
+    for key, pat in RCLA_COLUMNS:
+        idx = next((i for i, h in enumerate(heads) if re.search(pat, h)), None)
+        if idx is not None and idx not in cols.values():
+            cols[key] = idx
+    if len(cols) < 2:   # intestazione diversa dal previsto: ordine standard del portale
+        cols = {k: i for i, (k, _) in enumerate(RCLA_COLUMNS)}
+    days = []
+    for tr in table.xpath("./tbody/tr"):
+        tds = tr.xpath("./td")
+        if not tds or cols.get("data", 0) >= len(tds):
+            continue
+        cell = tds[cols.get("data", 0)]
+        m = re.search(r"\d{1,2}/\d{1,2}/\d{4}", cell.text_content())
+        if not m:
+            continue
+        try:
+            d = datetime.strptime(m[0], "%d/%m/%Y").date().isoformat()
+        except ValueError:
+            continue
+        day = {"data": d, "giorno": _text(cell.xpath(".//small//text()"))}
+        for key in RCLA_LISTS:
+            i = cols.get(key)
+            day[key] = cell_entries(tds[i]) if i is not None and i < len(tds) else []
+        days.append(day)
+    return days
 
 
 # ------------------------------------------------------------------ diagnosi (nessun dato leggibile)
@@ -398,6 +455,42 @@ class AxiosClient:
             if not rows or start >= total or draw > 20:
                 return out
 
+    def _registro(self) -> list[dict] | None:
+        """registro di classe: settimana corrente (piastrella FAMILY_REGISTRO_CLASSE) piu' la precedente e la
+        successiva (FAMILY_REGISTRO_CLASSE_SETTIMANA con la data del lunedi'). None se la scuola non lo mostra."""
+        try:
+            data = self._ajax(f"{AJAX_GET}?Action=FAMILY_REGISTRO_CLASSE", "apertura registro di classe")
+        except AxiosAuthError:
+            raise
+        except AxiosError as err:
+            _LOGGER.warning("Axios: registro di classe non disponibile (%s)", err)
+            return None
+        tree = data.get("tree")
+        if tree is None or not tree.xpath('//table[@id="table-rcla"]'):
+            _LOGGER.warning("Axios: registro di classe senza tabella settimanale")
+            return None
+        days = {d["data"]: d for d in parse_registro(tree)}
+        monday = _first(tree.xpath('//input[@id="fdData"]/@value'))
+        try:
+            start = datetime.strptime(monday, "%d/%m/%Y").date()
+        except ValueError:
+            start = None
+        if start is not None:
+            for delta in (-7, 7):
+                when = (start + timedelta(days=delta)).strftime("%d/%m/%Y")
+                try:
+                    part = self._ajax(f"{AJAX_GET}?Action=FAMILY_REGISTRO_CLASSE_SETTIMANA", f"registro settimana {when}",
+                                      {"fdData": when}).get("tree")
+                except AxiosAuthError:
+                    raise
+                except AxiosError as err:   # es. fuori dall'anno scolastico
+                    _LOGGER.debug("Axios: settimana %s non letta: %s", when, err)
+                    continue
+                if part is not None:
+                    for d in parse_registro(part):
+                        days.setdefault(d["data"], d)
+        return [days[k] for k in sorted(days)]
+
     def fetch(self, today: date | None = None) -> dict:
         """login + voti di tutti i periodi disponibili dell'anno in corso"""
         today = today or date.today()
@@ -422,6 +515,7 @@ class AxiosClient:
                 label = _text(sel.xpath("option[@selected]//text()")) if sel is not None else "corrente"
                 for g in self._list(current, label or "corrente"):
                     grades.setdefault(g.key, g)
+            registro = self._registro()
         except AxiosAuthError:
             raise
         except AxiosError as err:
@@ -430,7 +524,7 @@ class AxiosClient:
             raise
         out = sorted(grades.values(), key=lambda g: (g.date, g.uid), reverse=True)
         return {"profile": dict(self.profile), "student_id": self.student_id, "year": school_year(today),
-                "period": current_period(today), "grades": out}
+                "period": current_period(today), "grades": out, "registro": registro}
 
     _skeletons_logged = False
 

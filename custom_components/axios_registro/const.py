@@ -14,4 +14,8 @@ SPID_UPDATE_INTERVAL = timedelta(minutes=10)
 
 EVENT_NEW_GRADE = "axios_registro_nuovo_voto"
 EVENT_SESSION_EXPIRED = "axios_registro_sessione_scaduta"
+# registro di classe: nuove righe comparse (dati: studente, data, tipo, materia, testo)
+EVENT_NEW_NOTE = "axios_registro_nuova_nota"            # tipo: nota_disciplinare | annotazione
+EVENT_NEW_ABSENCE = "axios_registro_nuova_assenza"
+EVENT_NEW_TEST = "axios_registro_nuova_verifica"
 INSUFFICIENTE = 6.0
