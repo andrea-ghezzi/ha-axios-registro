@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.2
+- Icona dell'integrazione inclusa (`brand/icon.png`), mostrata da Home Assistant 2026.3 in poi.
+
 ## 0.3.1
 - Accesso SPID/CIE: campo facoltativo per l'indirizzo della pagina del registro (`SD_Dashboard.aspx?s=…`).
 - Istruzioni più precise per copiare il cookie della sessione.

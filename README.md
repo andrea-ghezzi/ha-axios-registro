@@ -36,7 +36,7 @@ per creare dashboard e avvisi (es. un messaggio Telegram a ogni voto nuovo).
 Copia la cartella `custom_components/axios_registro` nella cartella `custom_components` della configurazione di
 Home Assistant e riavvia.
 
-Richiede Home Assistant **2024.11** o successivo.
+Richiede Home Assistant **2024.11** o successivo (l'icona dell'integrazione compare da Home Assistant 2026.3).
 
 ## Configurazione
 
