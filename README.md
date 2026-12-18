@@ -146,6 +146,7 @@ motivo: sessione SPID/CIE scaduta o non valida…
 
 - [`examples/automation_nuovo_voto.yaml`](examples/automation_nuovo_voto.yaml): Telegram a ogni voto nuovo, con media della materia.
 - [`examples/automation_sessione_scaduta.yaml`](examples/automation_sessione_scaduta.yaml): avviso quando la sessione SPID va rinnovata.
+- [`examples/automation_registro_classe.yaml`](examples/automation_registro_classe.yaml): Telegram per note, annotazioni, assenze e verifiche nuove.
 - [`examples/dashboard_scuola.yaml`](examples/dashboard_scuola.yaml): sezione di dashboard con ultimo voto, tabelle e grafico
   (usa le card [Mushroom](https://github.com/piitaya/lovelace-mushroom); le altre sono native).
 
