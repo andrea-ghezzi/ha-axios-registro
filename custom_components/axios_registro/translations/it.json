@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Registro elettronico Axios",
+        "description": "Come accedi al portale famiglie (registrofamiglie.axioscloud.it)?",
+        "menu_options": {
+          "password": "Con utente e password Axios",
+          "spid": "Solo SPID/CIE (scuole che lo rendono obbligatorio)"
+        }
+      },
+      "password": {
+        "title": "Accesso con utente e password",
+        "description": "Usa gli stessi dati del portale famiglie Axios.",
+        "data": {
+          "student_name": "Nome dello studente",
+          "customer_id": "Codice scuola (Customer ID)",
+          "username": "Nome utente",
+          "password": "Password",
+          "student_id": "Id studente (facoltativo)"
+        },
+        "data_description": {
+          "student_name": "Come appare sul portale; usato anche per i nomi di dispositivo e sensori, es. Luca",
+          "customer_id": "Il codice fiscale della scuola: si trova nel link di accesso inviato dalla scuola",
+          "student_id": "Lascia vuoto: viene trovato da solo"
+        }
+      },
+      "spid": {
+        "title": "Accesso SPID/CIE",
+        "description": "L'accesso SPID/CIE richiede la tua conferma e non si può automatizzare: Home Assistant riusa la sessione aperta nel browser (Chrome o Edge sul PC).\n\n1. Apri registrofamiglie.axioscloud.it, scegli «Accesso con SPID/CIE» ed entra fino alla pagina con le piastrelle.\n2. **Indirizzo**: copia l'indirizzo completo dalla barra del browser (…/SD_Dashboard.aspx?s=…).\n3. **Cookie**: premi F12 › scheda Rete (Network) › ricarica la pagina (F5) › nella lista clicca **SD_Ajax_Get.aspx?Action=HeaderLoad** (non un file .js) › Intestazioni › sezione *Intestazioni richiesta* › copia il valore della riga **Cookie**.\n   In alternativa: scheda Applicazione (Application) › Cookie › registrofamiglie.axioscloud.it › copia il valore di **ASP.NET_SessionId**.\n4. Incolla qui sotto, poi chiudi la scheda del registro senza premere Esci (uscire chiude anche la sessione di Home Assistant).\n\nHome Assistant legge il registro ogni 10 minuti per tenere viva la sessione; quando il portale la chiude ricevi una richiesta di nuovo accesso.",
+        "data": {
+          "student_name": "Nome dello studente",
+          "customer_id": "Codice scuola (Customer ID)",
+          "session_cookie": "Cookie della sessione",
+          "dashboard_url": "Indirizzo della pagina del registro"
+        },
+        "data_description": {
+          "student_name": "Come appare sul portale, es. Luca",
+          "customer_id": "Il codice fiscale della scuola (11 cifre)",
+          "session_cookie": "Il valore della riga Cookie (es. ASP.NET_SessionId=…; …) oppure il solo valore di ASP.NET_SessionId",
+          "dashboard_url": "Facoltativo ma consigliato: l'indirizzo copiato dalla barra del browser dopo l'accesso (contiene ?s=…)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Rinnova l'accesso al registro di {name}",
+        "description": "La sessione non è più valida. Rifai l'accesso SPID/CIE nel browser e incolla il nuovo cookie e il nuovo indirizzo (stessa procedura della configurazione), oppure inserisci la nuova password.",
+        "data": {
+          "session_cookie": "Nuovo cookie della sessione",
+          "password": "Password",
+          "dashboard_url": "Indirizzo della pagina del registro"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Accesso rifiutato: {detail}",
+      "session_invalid": "Sessione non valida: {detail}",
+      "cannot_connect": "Errore dal portale Axios: {detail}",
+      "student_not_found": "Studente non trovato: {detail}",
+      "unknown": "Errore inatteso: {detail}"
+    },
+    "abort": {
+      "already_configured": "Questo studente è già configurato",
+      "reauth_successful": "Accesso rinnovato, il registro torna a essere letto"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+# Telegram a ogni voto nuovo (rosso se insufficiente), con la media della materia.
+# Sostituisci notify.famiglia con la tua entità di notifica Telegram (o usa un altro servizio notify).
+alias: "Registro: nuovo voto"
+description: Messaggio a ogni voto nuovo letto dal registro elettronico Axios.
+triggers:
+  - trigger: event
+    event_type: axios_registro_nuovo_voto
+actions:
+  # attende che i sensori delle medie si aggiornino
+  - delay:
+      seconds: 60
+  - action: telegram_bot.send_message
+    data:
+      entity_id:
+        - notify.famiglia
+      parse_mode: html
+      title: >-
+        {% set n = trigger.event.data.numero %}{{ '🔴' if n is not none and n < 6 else '📚' }}
+        Nuovo voto per {{ trigger.event.data.studente }}
+      message: >-
+        {% set d = trigger.event.data %}
+        <b>{{ d.voto | e }}</b> in <b>{{ d.materia | capitalize | e }}</b> ({{ d.tipo | lower | e }})
+
+        📅 {{ d.data[8:10] }}/{{ d.data[5:7] }}/{{ d.data[:4] }}{% if d.docente %} · {{ d.docente | e }}{% endif %}
+        {%- if d.commento %}
+
+        📝 {{ d.commento | e }}{% endif %}
+        {%- set m = (state_attr('sensor.registro_' ~ (d.studente | slugify) ~ '_media_generale', 'medie') or {}).get(d.materia) %}
+        {%- if m %}
+
+        📈 Media {{ d.materia | capitalize | e }}: {{ (m.media | string).replace('.', ',') }} su {{ m.voti }} voti{% endif %}
+mode: queued
+max: 30

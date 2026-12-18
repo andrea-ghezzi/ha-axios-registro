@@ -1,0 +1,14 @@
+{
+  "domain": "axios_registro",
+  "name": "Axios Registro Elettronico",
+  "codeowners": ["@andrea-ghezzi"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/andrea-ghezzi/ha-axios-registro",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/andrea-ghezzi/ha-axios-registro/issues",
+  "loggers": ["custom_components.axios_registro"],
+  "requirements": ["lxml>=4.9"],
+  "version": "0.3.1"
+}

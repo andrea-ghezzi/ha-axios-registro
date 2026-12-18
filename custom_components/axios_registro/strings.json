@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Axios school register",
+        "description": "How do you sign in to the family portal (registrofamiglie.axioscloud.it)?",
+        "menu_options": {
+          "password": "Axios username and password",
+          "spid": "SPID/CIE only (schools that require it)"
+        }
+      },
+      "password": {
+        "title": "Username and password",
+        "description": "Use the same data as the Axios family portal.",
+        "data": {
+          "student_name": "Student name",
+          "customer_id": "School code (Customer ID)",
+          "username": "Username",
+          "password": "Password",
+          "student_id": "Student id (optional)"
+        },
+        "data_description": {
+          "student_name": "As shown on the portal; also used for device and sensor names",
+          "customer_id": "The school's fiscal code, found in the access link sent by the school",
+          "student_id": "Leave empty: it is found automatically"
+        }
+      },
+      "spid": {
+        "title": "SPID/CIE sign-in",
+        "description": "SPID/CIE sign-in needs your confirmation and cannot be automated: Home Assistant reuses the session opened in your desktop browser.\n\n1. Open registrofamiglie.axioscloud.it, choose «Accesso con SPID/CIE» and sign in until the page with the tiles.\n2. **Address**: copy the full address from the browser bar (…/SD_Dashboard.aspx?s=…).\n3. **Cookie**: press F12 › Network › reload (F5) › click **SD_Ajax_Get.aspx?Action=HeaderLoad** (not a .js file) › Headers › *Request headers* › copy the **Cookie** value.\n   Alternatively: Application › Cookies › registrofamiglie.axioscloud.it › copy the **ASP.NET_SessionId** value.\n4. Paste below, then close the register tab without pressing Logout (logging out also ends Home Assistant's session).\n\nHome Assistant reads the register every 10 minutes to keep the session alive; when the portal ends it you get a re-authentication request.",
+        "data": {
+          "student_name": "Student name",
+          "customer_id": "School code (Customer ID)",
+          "session_cookie": "Session cookie",
+          "dashboard_url": "Register page address"
+        },
+        "data_description": {
+          "student_name": "As shown on the portal",
+          "customer_id": "The school's fiscal code (11 digits)",
+          "session_cookie": "The Cookie line value (e.g. ASP.NET_SessionId=…; …) or just the ASP.NET_SessionId value",
+          "dashboard_url": "Optional but recommended: the address copied from the browser bar after signing in (contains ?s=…)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Renew access to {name}'s register",
+        "description": "The session is no longer valid. Sign in again with SPID/CIE in the browser and paste the new cookie and address (same steps as setup), or enter the new password.",
+        "data": {
+          "session_cookie": "New session cookie",
+          "password": "Password",
+          "dashboard_url": "Register page address"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Access denied: {detail}",
+      "session_invalid": "Invalid session: {detail}",
+      "cannot_connect": "Axios portal error: {detail}",
+      "student_not_found": "Student not found: {detail}",
+      "unknown": "Unexpected error: {detail}"
+    },
+    "abort": {
+      "already_configured": "This student is already configured",
+      "reauth_successful": "Access renewed, the register is read again"
+    }
+  }
+}

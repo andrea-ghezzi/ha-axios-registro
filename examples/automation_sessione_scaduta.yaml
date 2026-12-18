@@ -1,0 +1,23 @@
+# Avviso quando la sessione SPID/CIE va rinnovata (al massimo uno ogni 6 ore).
+# Sostituisci notify.famiglia con la tua entità di notifica.
+alias: "Registro: sessione SPID scaduta"
+triggers:
+  - trigger: event
+    event_type: axios_registro_sessione_scaduta
+conditions:
+  - condition: template
+    value_template: >-
+      {{ this.attributes.last_triggered is none
+         or now() - this.attributes.last_triggered > timedelta(hours=6) }}
+actions:
+  - action: telegram_bot.send_message
+    data:
+      entity_id:
+        - notify.famiglia
+      parse_mode: html
+      title: "🔑 Registro di {{ trigger.event.data.studente }}: accesso da rinnovare"
+      message: >-
+        La sessione SPID/CIE del registro elettronico è scaduta e i voti non vengono più letti.
+        Accedi con SPID/CIE su registrofamiglie.axioscloud.it, copia il cookie e incollalo in
+        Impostazioni › Dispositivi e servizi › Axios › <b>Riconfigura</b>.
+mode: single

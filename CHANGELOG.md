@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.3.1
+- Accesso SPID/CIE: campo facoltativo per l'indirizzo della pagina del registro (`SD_Dashboard.aspx?s=…`).
+- Istruzioni più precise per copiare il cookie della sessione.
+
+## 0.3.0
+- Nuova modalità **Solo SPID/CIE** per le scuole che vietano utente e password: riusa la sessione aperta nel browser.
+- Lettura ogni 10 minuti in modalità SPID per tenere viva la sessione.
+- Rinnovo della sessione da *Riconfigura* (reauth) ed evento `axios_registro_sessione_scaduta`.
+
+## 0.2.3
+- Sensori *Materia*, *Tipo* e *Data* dell'ultimo voto.
+
+## 0.2.2
+- Scelta dello studente per nome (gli id del nuovo portale sono cifrati).
+
+## 0.2.0 – 0.2.1
+- Passaggio al nuovo portale `registrofamiglie.axioscloud.it` (il vecchio `family.axioscloud.it` non serve più l'anno 2026/27).
+- Valore numerico ufficiale del portale ("Valore: N"), anche per i giudizi (es. B = 8).
+
+## 0.1.x
+- Prima versione per il vecchio portale famiglie.

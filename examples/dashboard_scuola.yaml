@@ -1,0 +1,89 @@
+# Sezione di dashboard (vista a sezioni) per lo studente 'Luca': sostituisci 'luca' con il nome del tuo studente.
+# Richiede le card Mushroom (HACS) per il riquadro 'Ultimo voto'; le altre card sono native.
+# Uso: modifica dashboard › aggiungi sezione › ⋮ › Modifica in YAML › incolla.
+type: grid
+column_span: 2
+cards:
+- type: heading
+  heading: Scuola · Luca
+  heading_style: title
+  icon: mdi:school-outline
+  badges:
+  - type: entity
+    entity: sensor.registro_luca_ultima_lettura
+    show_icon: true
+    show_state: true
+    icon: mdi:sync
+    tap_action:
+      action: more-info
+- type: custom:mushroom-template-card
+  entity: sensor.registro_luca_ultimo_voto
+  grid_options:
+    columns: 12
+    rows: 1
+  icon: mdi:star-circle-outline
+  icon_color: '{% set n = state_attr(''sensor.registro_luca_ultimo_voto'',''numero'') %}{{ ''grey'' if n is none else ''red'' if n < 6 else ''amber'' if n < 7 else ''green'' }}'
+  primary: 'Ultimo voto: {{ states(''sensor.registro_luca_ultimo_voto'') | replace(''.'', '','') }} in {{ states(''sensor.registro_luca_materia_ultimo_voto'') | capitalize }}'
+  secondary: '{{ states(''sensor.registro_luca_tipo_ultimo_voto'') }} · {{ as_timestamp(states(''sensor.registro_luca_data_ultimo_voto''), none) | timestamp_custom(''%d/%m'', true, ''—'') }}{% set c = state_attr(''sensor.registro_luca_ultimo_voto'',''comment'')
+    %}{{ '' · '' ~ c if c }}'
+  multiline_secondary: true
+  tap_action:
+    action: more-info
+- type: tile
+  entity: sensor.registro_luca_media_generale
+  name: Media generale
+  icon: mdi:chart-line
+  grid_options:
+    columns: 6
+    rows: 1
+- type: tile
+  entity: sensor.registro_luca_insufficienze
+  name: Insufficienze
+  icon: mdi:alert-circle-outline
+  grid_options:
+    columns: 6
+    rows: 1
+  color: red
+- type: tile
+  entity: sensor.registro_luca_voti_dell_anno
+  name: Voti dell'anno
+  icon: mdi:counter
+  grid_options:
+    columns: 6
+    rows: 1
+- type: tile
+  entity: sensor.registro_luca_data_ultimo_voto
+  name: Data ultimo voto
+  icon: mdi:calendar
+  grid_options:
+    columns: 6
+    rows: 1
+- type: markdown
+  title: Ultimi voti
+  content: |-
+    {% set vv = (state_attr('sensor.registro_luca_voti_dell_anno','voti') or [])[:8] %}| Data | Materia | Tipo | Voto |
+    |:--|:--|:--|:-:|
+    {% for v in vv %}| {{ v.date[8:10] }}/{{ v.date[5:7] }} | {{ v.subject | capitalize }} | {{ v.kind }} | {% if v.numero is not none and v.numero < 6 %}<font color="#ef5350">**{{ v.value | replace('.', ',') }}**</font>{% else %}**{{ v.value | replace('.', ',') }}**{% endif %} |
+    {% endfor %}
+  grid_options:
+    columns: 12
+- type: markdown
+  title: Medie per materia
+  content: |-
+    {% set m = state_attr('sensor.registro_luca_media_generale','medie') or {} %}| Materia | Media | Voti |
+    |:--|:-:|:-:|
+    {% for k, v in m.items() | sort(attribute='1.media') %}| {{ k | capitalize }} | {% if v.media < 6 %}<font color="#ef5350">{% elif v.media < 7 %}<font color="#ffb74d">{% else %}<font color="#81c784">{% endif %}**{{ (v.media | string).replace('.', ',') }}**</font> | {{ v.voti }} |
+    {% endfor %}
+  grid_options:
+    columns: 12
+- type: statistics-graph
+  title: Andamento media
+  entities:
+  - sensor.registro_luca_media_generale
+  chart_type: line
+  period: day
+  days_to_show: 120
+  stat_types:
+  - mean
+  grid_options:
+    columns: 12

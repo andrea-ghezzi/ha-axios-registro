@@ -1,0 +1,10 @@
+Axios Registro Elettronico per Home Assistant
+Copyright 2026 andrea-ghezzi
+
+Questo progetto è distribuito con licenza Apache 2.0 (vedi LICENSE).
+
+La prima versione del client per il vecchio portale family.axioscloud.it era basata su
+zmoog/axios (https://github.com/zmoog/axios), Apache License 2.0.
+
+Progetto indipendente: non è affiliato, approvato o supportato da Axios Italia.
+"Axios" è un marchio dei rispettivi proprietari.
