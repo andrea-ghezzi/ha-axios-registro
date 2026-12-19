@@ -48,6 +48,8 @@ WEEK_CUR = [("14/12/2026", "lunedì", "<b>FRANCESE:</b> Test de fran&#231;ais<br
             ("15/12/2026", "martedì", "<b>Religione:</b> Tradizioni<br>", "", "", "", "", "")]
 WEEK_NEXT = [("21/12/2026", "lunedì", "", "", "<b>SCIENZE MATEMATICHE:</b> Verifica di geometria<br>", "", "", "")]
 
+WEEKS = {"07/12/2026": WEEK_PREV, "14/12/2026": WEEK_CUR, "21/12/2026": WEEK_NEXT}
+
 
 def rcla(monday, rows):
     body = "".join(f"<tr><td class='text-center'>{d}<br><small>{g}</small></td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
@@ -69,6 +71,7 @@ class Portal:
 
     def __init__(self, students=False, periods=True, spid_only=False, registro=True):
         self.students, self.periods, self.spid_only, self.registro = students, periods, spid_only, registro
+        self.week = "14/12/2026"     # il portale ricorda nella sessione l'ultima settimana chiesta
         self.alive = True
         self.calls = []
 
@@ -109,11 +112,10 @@ class Portal:
         if url.endswith("Action=FAMILY_REGISTRO_CLASSE"):
             if not self.registro:
                 return R(url, json.dumps({"errorcode": "-1", "errormsg": "Funzione non abilitata", "html": ""}))
-            return R(url, json.dumps({"errorcode": "0", "html": rcla("14/12/2026", WEEK_CUR)}))
+            return R(url, json.dumps({"errorcode": "0", "html": rcla(self.week, WEEKS.get(self.week, []))}))
         if "Action=FAMILY_REGISTRO_CLASSE_SETTIMANA" in url:
-            when = json.loads(data)["fdData"]
-            week = {"07/12/2026": WEEK_PREV, "21/12/2026": WEEK_NEXT}[when]
-            return R(url, json.dumps({"errorcode": "0", "html": rcla(when, week)}))
+            self.week = json.loads(data)["fdData"]
+            return R(url, json.dumps({"errorcode": "0", "html": rcla(self.week, WEEKS.get(self.week, []))}))
         raise AssertionError(f"richiesta inattesa {url}")
 
 
@@ -243,7 +245,18 @@ def test_registro_three_weeks(api, portal):
     assert [x["data"] for x in d["registro"]] == ["2026-12-07", "2026-12-14", "2026-12-15", "2026-12-21"]
     assert d["registro"][-1]["verifiche"][0]["materia"] == "SCIENZE MATEMATICHE"
     weeks = [json.loads(b)["fdData"] for m, u, b in p.calls if "REGISTRO_CLASSE_SETTIMANA" in u]
-    assert weeks == ["07/12/2026", "21/12/2026"]
+    assert weeks == ["07/12/2026", "21/12/2026", "14/12/2026"]   # la corrente per ultima: il portale resta li'
+    assert p.week == "14/12/2026"
+
+
+def test_registro_same_session_no_drift(api, portal):
+    """con la sessione SPID (sempre la stessa) il portale ricorda la settimana: le letture non devono scivolare"""
+    p = portal()
+    c = api.AxiosClient("80000000000", "", "", student_name="Anna", session_cookie="SESS")
+    first = c.fetch(TODAY)["registro"]
+    p.week = "28/12/2026"          # es. l'utente ha sfogliato il registro nel browser
+    again = c.fetch(TODAY)["registro"]
+    assert [d["data"] for d in again] == [d["data"] for d in first] == ["2026-12-07", "2026-12-14", "2026-12-15", "2026-12-21"]
 
 
 def test_registro_not_available(api, portal):

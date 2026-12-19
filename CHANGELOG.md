@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+- Registro di classe: con l'accesso SPID/CIE la settimana letta avanzava a ogni aggiornamento (il portale ricorda
+  nella sessione l'ultima settimana chiesta). Ora il lunedi' si calcola dalla data di oggi e la settimana corrente
+  si chiede per ultima.
+
 ## 0.4.0
 - Registro di classe: nuovi sensori per argomenti delle lezioni, compiti, verifiche (con prossima verifica), assenze,
   annotazioni e note disciplinari, letti dalla vista settimanale (settimana precedente, corrente e successiva).

@@ -455,9 +455,12 @@ class AxiosClient:
             if not rows or start >= total or draw > 20:
                 return out
 
-    def _registro(self) -> list[dict] | None:
-        """registro di classe: settimana corrente (piastrella FAMILY_REGISTRO_CLASSE) piu' la precedente e la
-        successiva (FAMILY_REGISTRO_CLASSE_SETTIMANA con la data del lunedi'). None se la scuola non lo mostra."""
+    def _registro(self, today: date) -> list[dict] | None:
+        """registro di classe: settimana precedente, successiva e corrente (FAMILY_REGISTRO_CLASSE_SETTIMANA con la data
+        del lunedi'). None se la scuola non lo mostra.
+        Il portale ricorda nella sessione l'ultima settimana chiesta e la piastrella FAMILY_REGISTRO_CLASSE riparte da
+        quella: con la sessione SPID (sempre la stessa) la settimana 'corrente' scivolerebbe in avanti a ogni lettura.
+        Per questo il lunedi' si calcola da oggi e la settimana corrente si chiede per ultima (il portale resta li')."""
         try:
             data = self._ajax(f"{AJAX_GET}?Action=FAMILY_REGISTRO_CLASSE", "apertura registro di classe")
         except AxiosAuthError:
@@ -469,27 +472,29 @@ class AxiosClient:
         if tree is None or not tree.xpath('//table[@id="table-rcla"]'):
             _LOGGER.warning("Axios: registro di classe senza tabella settimanale")
             return None
-        days = {d["data"]: d for d in parse_registro(tree)}
-        monday = _first(tree.xpath('//input[@id="fdData"]/@value'))
-        try:
-            start = datetime.strptime(monday, "%d/%m/%Y").date()
-        except ValueError:
-            start = None
-        if start is not None:
-            for delta in (-7, 7):
-                when = (start + timedelta(days=delta)).strftime("%d/%m/%Y")
-                try:
-                    part = self._ajax(f"{AJAX_GET}?Action=FAMILY_REGISTRO_CLASSE_SETTIMANA", f"registro settimana {when}",
-                                      {"fdData": when}).get("tree")
-                except AxiosAuthError:
-                    raise
-                except AxiosError as err:   # es. fuori dall'anno scolastico
-                    _LOGGER.debug("Axios: settimana %s non letta: %s", when, err)
-                    continue
-                if part is not None:
-                    for d in parse_registro(part):
-                        days.setdefault(d["data"], d)
-        return [days[k] for k in sorted(days)]
+        monday = today - timedelta(days=today.weekday())
+        days: dict[str, dict] = {}
+        current_ok = False
+        for delta in (-7, 7, 0):
+            when = (monday + timedelta(days=delta)).strftime("%d/%m/%Y")
+            try:
+                part = self._ajax(f"{AJAX_GET}?Action=FAMILY_REGISTRO_CLASSE_SETTIMANA", f"registro settimana {when}",
+                                  {"fdData": when}).get("tree")
+            except AxiosAuthError:
+                raise
+            except AxiosError as err:   # es. fuori dall'anno scolastico
+                _LOGGER.debug("Axios: settimana %s non letta: %s", when, err)
+                continue
+            if part is not None:
+                week = parse_registro(part)
+                current_ok |= delta == 0 and bool(week)
+                for d in week:
+                    days[d["data"]] = d
+        if not current_ok:   # settimana corrente non leggibile (es. vacanze fuori calendario): quella mostrata all'apertura
+            for d in parse_registro(tree):
+                days.setdefault(d["data"], d)
+        lo, hi = (monday - timedelta(days=7)).isoformat(), (monday + timedelta(days=13)).isoformat()
+        return [days[k] for k in sorted(days) if lo <= k <= hi] or None
 
     def fetch(self, today: date | None = None) -> dict:
         """login + voti di tutti i periodi disponibili dell'anno in corso"""
@@ -515,7 +520,7 @@ class AxiosClient:
                 label = _text(sel.xpath("option[@selected]//text()")) if sel is not None else "corrente"
                 for g in self._list(current, label or "corrente"):
                     grades.setdefault(g.key, g)
-            registro = self._registro()
+            registro = self._registro(today)
         except AxiosAuthError:
             raise
         except AxiosError as err:
