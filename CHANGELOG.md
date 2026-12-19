@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+- Registro di classe letto fino a circa un mese avanti: il sensore Compiti elenca tutti i compiti gia' assegnati
+  nei prossimi 30 giorni (nuovo attributo `da_fare`), e le verifiche in programma arrivano fino allo stesso orizzonte.
+  Le settimane oltre la prossima si rileggono al massimo una volta l'ora, per non pesare sul portale.
+
 ## 0.4.2
 - I voti mostrati solo come `+` o `-` (indicazioni, il portale li dichiara con valore 0) non entrano piu' in medie
   e insufficienze. Restano visibili nell'elenco dei voti e come ultimo voto.

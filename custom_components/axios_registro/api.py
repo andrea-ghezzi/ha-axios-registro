@@ -27,6 +27,8 @@ LOGIN_URL = ROOT + "Pages/SD/SD_Login.aspx"
 AJAX_GET = ROOT + "Pages/APP/APP_Ajax_Get.aspx"
 TIMEOUT = 45
 PAGE_LEN = 500
+FAR_WEEKS = 4                         # registro di classe: settimane lette in avanti (circa un mese)
+FAR_REFRESH = timedelta(minutes=55)   # le settimane oltre la prossima si rileggono al massimo ogni ora
 _LOGGER = logging.getLogger(__package__)
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/120.0 Safari/537.36")
@@ -277,6 +279,9 @@ class AxiosClient:
         self.session: requests.Session | None = None   # creata nel thread di lavoro, non nel loop di HA
         self.profile: dict[str, str] = {}
         self.snapshots: list = []
+        self._far: dict[str, dict] = {}          # settimane lontane del registro di classe (cache)
+        self._far_monday: date | None = None
+        self._far_at: datetime | None = None
 
     # ---------------------------------------------------------------- http
     def _req(self, method: str, url: str, step: str, **kw) -> requests.Response:
@@ -465,8 +470,8 @@ class AxiosClient:
                 return out
 
     def _registro(self, today: date) -> list[dict] | None:
-        """registro di classe: settimana precedente, successiva e corrente (FAMILY_REGISTRO_CLASSE_SETTIMANA con la data
-        del lunedi'). None se la scuola non lo mostra.
+        """registro di classe: dalla settimana precedente fino a FAR_WEEKS settimane avanti (circa un mese, per compiti e
+        verifiche gia' assegnati), con FAMILY_REGISTRO_CLASSE_SETTIMANA e la data del lunedi'. None se la scuola non lo mostra.
         Il portale ricorda nella sessione l'ultima settimana chiesta e la piastrella FAMILY_REGISTRO_CLASSE riparte da
         quella: con la sessione SPID (sempre la stessa) la settimana 'corrente' scivolerebbe in avanti a ogni lettura.
         Per questo il lunedi' si calcola da oggi e la settimana corrente si chiede per ultima (il portale resta li')."""
@@ -484,7 +489,12 @@ class AxiosClient:
         monday = today - timedelta(days=today.weekday())
         days: dict[str, dict] = {}
         current_ok = False
-        for delta in (-7, 7, 0):
+        # settimane lontane (compiti e verifiche fino a un mese): cambiano poco, si rileggono al massimo ogni ora
+        far_fresh = (self._far_monday == monday and self._far_at is not None
+                     and datetime.now() - self._far_at < FAR_REFRESH)
+        deltas = ((7 * w for w in range(2, FAR_WEEKS + 1)) if not far_fresh else ())
+        far: dict[str, dict] = {}
+        for delta in (*deltas, -7, 7, 0):     # la settimana corrente per ultima: il portale resta li'
             when = (monday + timedelta(days=delta)).strftime("%d/%m/%Y")
             try:
                 part = self._ajax(f"{AJAX_GET}?Action=FAMILY_REGISTRO_CLASSE_SETTIMANA", f"registro settimana {when}",
@@ -498,11 +508,15 @@ class AxiosClient:
                 week = parse_registro(part)
                 current_ok |= delta == 0 and bool(week)
                 for d in week:
-                    days[d["data"]] = d
+                    (far if delta > 7 else days)[d["data"]] = d
+        if not far_fresh:
+            self._far, self._far_monday, self._far_at = far, monday, datetime.now()
+        for k, d in self._far.items():
+            days.setdefault(k, d)
         if not current_ok:   # settimana corrente non leggibile (es. vacanze fuori calendario): quella mostrata all'apertura
             for d in parse_registro(tree):
                 days.setdefault(d["data"], d)
-        lo, hi = (monday - timedelta(days=7)).isoformat(), (monday + timedelta(days=13)).isoformat()
+        lo, hi = (monday - timedelta(days=7)).isoformat(), (monday + timedelta(days=7 * FAR_WEEKS + 6)).isoformat()
         return [days[k] for k in sorted(days) if lo <= k <= hi] or None
 
     def fetch(self, today: date | None = None) -> dict:

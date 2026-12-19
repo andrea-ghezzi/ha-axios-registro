@@ -48,7 +48,8 @@ WEEK_CUR = [("14/12/2026", "lunedì", "<b>FRANCESE:</b> Test de fran&#231;ais<br
             ("15/12/2026", "martedì", "<b>Religione:</b> Tradizioni<br>", "", "", "", "", "")]
 WEEK_NEXT = [("21/12/2026", "lunedì", "", "", "<b>SCIENZE MATEMATICHE:</b> Verifica di geometria<br>", "", "", "")]
 
-WEEKS = {"07/12/2026": WEEK_PREV, "14/12/2026": WEEK_CUR, "21/12/2026": WEEK_NEXT}
+WEEK_FAR = [("08/01/2027", "venerd\u00ec", "", "<b>STORIA:</b> Ricerca sui Comuni<br>", "", "", "", "")]
+WEEKS = {"07/12/2026": WEEK_PREV, "14/12/2026": WEEK_CUR, "21/12/2026": WEEK_NEXT, "04/01/2027": WEEK_FAR}
 
 
 def rcla(monday, rows):
@@ -242,10 +243,12 @@ def test_parse_registro(api):
 def test_registro_three_weeks(api, portal):
     p = portal()
     d = api.AxiosClient("80000000000", "u", "pw").fetch(TODAY)
-    assert [x["data"] for x in d["registro"]] == ["2026-12-07", "2026-12-14", "2026-12-15", "2026-12-21"]
-    assert d["registro"][-1]["verifiche"][0]["materia"] == "SCIENZE MATEMATICHE"
+    assert [x["data"] for x in d["registro"]] == ["2026-12-07", "2026-12-14", "2026-12-15", "2026-12-21", "2027-01-08"]
+    assert d["registro"][3]["verifiche"][0]["materia"] == "SCIENZE MATEMATICHE"
+    assert d["registro"][-1]["compiti"] == [{"materia": "STORIA", "testo": "Ricerca sui Comuni"}]   # compito a 3 settimane
     weeks = [json.loads(b)["fdData"] for m, u, b in p.calls if "REGISTRO_CLASSE_SETTIMANA" in u]
-    assert weeks == ["07/12/2026", "21/12/2026", "14/12/2026"]   # la corrente per ultima: il portale resta li'
+    # settimane lontane (fino a un mese), poi precedente e successiva, la corrente per ultima: il portale resta li'
+    assert weeks == ["28/12/2026", "04/01/2027", "11/01/2027", "07/12/2026", "21/12/2026", "14/12/2026"]
     assert p.week == "14/12/2026"
 
 
@@ -256,7 +259,11 @@ def test_registro_same_session_no_drift(api, portal):
     first = c.fetch(TODAY)["registro"]
     p.week = "28/12/2026"          # es. l'utente ha sfogliato il registro nel browser
     again = c.fetch(TODAY)["registro"]
-    assert [d["data"] for d in again] == [d["data"] for d in first] == ["2026-12-07", "2026-12-14", "2026-12-15", "2026-12-21"]
+    assert [d["data"] for d in again] == [d["data"] for d in first] == ["2026-12-07", "2026-12-14", "2026-12-15",
+                                                                         "2026-12-21", "2027-01-08"]
+    # alla seconda lettura le settimane lontane vengono dalla cache: solo precedente, successiva e corrente
+    weeks = [json.loads(b)["fdData"] for m, u, b in p.calls if "REGISTRO_CLASSE_SETTIMANA" in u]
+    assert weeks[6:] == ["07/12/2026", "21/12/2026", "14/12/2026"]
 
 
 def test_registro_not_available(api, portal):

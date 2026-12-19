@@ -19,7 +19,7 @@ per creare dashboard e avvisi (es. un messaggio Telegram a ogni voto nuovo).
 - Valore numerico ufficiale del portale, anche per i giudizi (es. *B* = 8) e i voti come *7+* o *6½*.
 - Medie generale e per materia, conteggio delle insufficienze.
 - Evento `axios_registro_nuovo_voto` a ogni voto nuovo (nessuna raffica alla prima lettura né dopo un riavvio).
-- **Registro di classe** (settimana precedente, corrente e successiva): argomenti delle lezioni, compiti, verifiche,
+- **Registro di classe** (dalla settimana precedente fino a circa un mese avanti): argomenti delle lezioni, compiti, verifiche,
   assenze, annotazioni e note disciplinari, con eventi per note, assenze e verifiche nuove.
 - Più studenti: una voce per ogni figlio, anche di scuole diverse; con più figli sullo stesso account lo
   studente si sceglie per nome.
@@ -89,13 +89,14 @@ Per ogni studente (es. *Luca*) viene creato il dispositivo **Registro Luca** con
 | `sensor.registro_luca_insufficienze` | voti sotto il 6 | `materie` |
 | `sensor.registro_luca_ultima_lettura` | ora dell'ultima lettura riuscita (diagnostica) | |
 
-Dal **Registro di classe** (vista settimanale del portale: settimana precedente, corrente e successiva):
+Dal **Registro di classe** (vista settimanale del portale, dalla settimana precedente fino a circa un mese avanti;
+le settimane oltre la prossima si rileggono al massimo una volta l'ora):
 
 | Entità | Stato | Attributi principali |
 |---|---|---|
-| `sensor.registro_luca_registro_di_classe` | ultimo giorno (fino a oggi) con qualcosa scritto | `giorno`, `argomenti`, `compiti`, `verifiche`, `assenze`, `annotazioni`, `note` di quel giorno; `giorni`: tutte le righe lette |
+| `sensor.registro_luca_registro_di_classe` | ultimo giorno (fino a oggi) con qualcosa scritto | `giorno`, `argomenti`, `compiti`, `verifiche`, `assenze`, `annotazioni`, `note` di quel giorno; `giorni`: le righe di ±2 settimane |
 | `sensor.registro_luca_argomenti_delle_lezioni` | numero di argomenti dell'ultimo giorno di lezione | `data`, `elenco` (materia, testo) |
-| `sensor.registro_luca_compiti` | compiti scritti negli ultimi 7 giorni e nei successivi | `dal`, `elenco` (data, materia, testo) |
+| `sensor.registro_luca_compiti` | compiti dagli ultimi 7 giorni fino a 30 giorni avanti | `dal`, `al`, `da_fare` (da oggi in poi), `elenco` (data, materia, testo) |
 | `sensor.registro_luca_verifiche_in_programma` | verifiche da oggi in poi | `elenco`, `recenti` (ultimi 7 giorni) |
 | `sensor.registro_luca_prossima_verifica` | data della prossima verifica | `materia`, `testo` |
 | `sensor.registro_luca_assenze_recenti` | giorni con assenze/ritardi/uscite nelle settimane lette | `dal`, `elenco` |

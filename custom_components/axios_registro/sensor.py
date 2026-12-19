@@ -40,7 +40,7 @@ def _last(data):
 
 
 # ---------------------------------------------------------------- registro di classe
-# il portale fornisce 3 settimane (precedente, corrente, successiva): i sensori lavorano su queste
+# il portale fornisce le settimane dalla precedente fino a circa un mese avanti: i sensori lavorano su queste
 def _today() -> str:
     return dt_util.now().date().isoformat()
 
@@ -84,6 +84,7 @@ def _newest(rows: list[dict]) -> list[dict]:
 
 
 RCLA_LISTS = ("argomenti", "compiti", "verifiche", "assenze", "annotazioni", "note")
+HORIZON = 30   # giorni in avanti per compiti e verifiche gia' assegnati
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -121,7 +122,8 @@ SENSORS = (
                            device_class=SensorDeviceClass.DATE,
                            value=lambda d: _date_or_none((_lesson_day(d) or {}).get("data")),
                            attrs=lambda d: {**({k: v for k, v in (_lesson_day(d) or {}).items() if k != "data"}),
-                                            "giorni": _days(d)} if _registro_ok(d) else {}),
+                                            "giorni": [x for x in _days(d) if _ago(13) <= x["data"] <= _ago(-13)]}
+                           if _registro_ok(d) else {}),
     AxiosSensorDescription(key="argomenti", name="Argomenti delle lezioni", icon="mdi:bookshelf",
                            native_unit_of_measurement="argomenti",
                            value=lambda d: len((_lesson_day(d) or {}).get("argomenti", [])) if _registro_ok(d) else None,
@@ -129,8 +131,10 @@ SENSORS = (
                                             "elenco": (_lesson_day(d) or {}).get("argomenti", [])} if _registro_ok(d) else {}),
     AxiosSensorDescription(key="compiti", name="Compiti", icon="mdi:notebook-edit-outline",
                            native_unit_of_measurement="compiti",
-                           value=lambda d: len(_rows(d, "compiti", since=_ago(6))) if _registro_ok(d) else None,
-                           attrs=lambda d: {"dal": _ago(6), "elenco": _newest(_rows(d, "compiti", since=_ago(6)))}
+                           value=lambda d: len(_rows(d, "compiti", since=_ago(6), until=_ago(-HORIZON))) if _registro_ok(d) else None,
+                           attrs=lambda d: {"dal": _ago(6), "al": _ago(-HORIZON),
+                                            "da_fare": len(_rows(d, "compiti", since=_today(), until=_ago(-HORIZON))),
+                                            "elenco": _rows(d, "compiti", since=_ago(6), until=_ago(-HORIZON))}
                            if _registro_ok(d) else {}),
     AxiosSensorDescription(key="verifiche", name="Verifiche in programma", icon="mdi:clipboard-text-clock-outline",
                            native_unit_of_measurement="verifiche",
