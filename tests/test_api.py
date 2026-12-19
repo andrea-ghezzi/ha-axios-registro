@@ -263,3 +263,20 @@ def test_registro_not_available(api, portal):
     portal(registro=False)
     d = api.AxiosClient("80000000000", "u", "pw").fetch(TODAY)
     assert d["registro"] is None and len(d["grades"]) == 5   # i voti restano leggibili
+
+
+@pytest.mark.parametrize("value,mark", [("+", True), ("-", True), ("++", True), ("+/-", True), (" + ", True),
+                                        ("7+", False), ("6-", False), ("B", False), ("", False)])
+def test_mark_only(api, value, mark):
+    assert api.is_mark_only(value) is mark
+
+
+def test_plus_minus_not_in_average(api):
+    """'+' e '-' arrivano con 'Valore: 0': sono indicazioni, non voti (fuori da medie e insufficienze)"""
+    plus = api.parse_grade({"id": "P|1", "giorno": "09/11/2026", "materia": "SC.MOTORIE", "tipo": "Unico",
+                            "voto": "<span title='Voto: +<br>Valore: 0'>+</span>"}, "P1")
+    minus = api.parse_grade({"id": "M|1", "giorno": "10/11/2026", "materia": "STORIA", "tipo": "Orale",
+                             "voto": "<span title='Voto: -<br>Valore: 0'>-</span>"}, "P1")
+    assert (plus.value, plus.valore, plus.number) == ("+", "0", None)
+    assert minus.number is None and minus.as_dict()["numero"] is None
+    assert api.parse_grade({"giorno": "11/11/2026", "voto": "<span title='Valore: 6,75'>7-</span>"}, "P").number == 6.75

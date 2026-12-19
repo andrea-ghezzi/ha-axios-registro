@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+- I voti mostrati solo come `+` o `-` (indicazioni, il portale li dichiara con valore 0) non entrano piu' in medie
+  e insufficienze. Restano visibili nell'elenco dei voti e come ultimo voto.
+
 ## 0.4.1
 - Registro di classe: con l'accesso SPID/CIE la settimana letta avanzava a ogni aggiornamento (il portale ricorda
   nella sessione l'ultima settimana chiesta). Ora il lunedi' si calcola dalla data di oggi e la settimana corrente

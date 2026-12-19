@@ -67,6 +67,10 @@ class Grade:
 
     @property
     def number(self) -> float | None:
+        """valore per le medie. I voti mostrati solo come '+' o '-' sono indicazioni (il portale dichiara 'Valore: 0'):
+        non sono voti e restano fuori da medie e insufficienze."""
+        if is_mark_only(self.value):
+            return None
         return grade_number(self.valore) if grade_number(self.valore) is not None else grade_number(self.value)
 
     def as_dict(self) -> dict:
@@ -74,6 +78,11 @@ class Grade:
         d.pop("uid", None)
         d["numero"] = self.number
         return d
+
+
+def is_mark_only(value: str) -> bool:
+    """'+', '-', '++', '+/-'...: indicazione positiva/negativa senza voto"""
+    return bool(re.fullmatch(r"[+\-−±/\s]+", value or ""))
 
 
 def grade_number(value: str) -> float | None:
