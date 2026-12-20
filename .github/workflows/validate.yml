@@ -4,7 +4,7 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: "0 4 * * 1"
+    - cron: "0 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,5 +25,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # topics, descrizione e brand vengono controllati per l'inclusione nell'elenco ufficiale di HACS
-          ignore: brands

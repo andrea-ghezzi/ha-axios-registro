@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Pronta per il catalogo del Marketplace/HACS: categoria `productivity_information` nel manifest, validazione HACS
+  senza controlli disattivati e eseguita ogni notte. Nessuna modifica al funzionamento.
+
 ## 0.5.0
 - Registro di classe letto fino a circa un mese avanti: il sensore Compiti elenca tutti i compiti gia' assegnati
   nei prossimi 30 giorni (nuovo attributo `da_fare`), e le verifiche in programma arrivano fino allo stesso orizzonte.

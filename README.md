@@ -29,9 +29,11 @@ per creare dashboard e avvisi (es. un messaggio Telegram a ogni voto nuovo).
 
 ## Installazione
 
-### HACS (consigliata)
+### Marketplace / HACS (consigliata)
+<!-- ha-marketplace:exclude-start -->
 1. HACS › menu ⋮ › **Repository personalizzati** › aggiungi `https://github.com/andrea-ghezzi/ha-axios-registro`,
    categoria **Integrazione**.
+<!-- ha-marketplace:exclude-end -->
 2. Cerca **Axios Registro Elettronico**, installa e **riavvia** Home Assistant.
 
 ### Manuale

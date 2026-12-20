@@ -1,6 +1,7 @@
 {
   "domain": "axios_registro",
   "name": "Axios Registro Elettronico",
+  "categories": ["productivity_information"],
   "codeowners": ["@andrea-ghezzi"],
   "config_flow": true,
   "dependencies": [],
@@ -10,5 +11,5 @@
   "issue_tracker": "https://github.com/andrea-ghezzi/ha-axios-registro/issues",
   "loggers": ["custom_components.axios_registro"],
   "requirements": ["lxml>=4.9"],
-  "version": "0.5.0"
+  "version": "0.5.1"
 }
